@@ -22,6 +22,10 @@
   label .req { color:var(--err); }
   input[type=text], input[type=file] { width:100%; padding:11px 12px; border:1px solid #d1d5db; border-radius:10px; font:inherit; background:#fff; color:var(--ink); }
   input:focus { outline:2px solid var(--focus); outline-offset:1px; border-color:transparent; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 4px; }
+  .seg > * { display:block; margin:0; padding:12px 8px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); font:600 15px/1.35 'Sarabun', sans-serif; text-align:center; text-decoration:none; }
+  .seg small { display:block; font-weight:400; font-size:12.5px; color:var(--muted); }
+  .seg .on { border-color:var(--brand); background:#f1f5fb; box-shadow:0 0 0 3px #e3ecf7; color:var(--brand); }
   .hint { font-size:13px; color:var(--muted); margin-top:4px; }
   .plans { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
   .plan { width:auto; margin:0; padding:12px 4px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); display:flex; flex-direction:column; align-items:center; gap:2px; font-family:inherit; cursor:pointer; }
@@ -58,6 +62,10 @@
   <p class="sub">IRT GOLD LAB · เลือกแพ็กเกจ สแกนจ่าย แนบสลิป ทีมงานตรวจแล้วต่ออายุให้</p>
 
   <div id="formBox">
+    <div class="seg" role="group" aria-label="ประเภทคำขอ">
+      <span class="on" aria-current="page">เคยใช้ VPS กับ IRT แล้ว<small>ต่ออายุ</small></span>
+      <a href="new-vps.html">ยังไม่เคยมี VPS กับ IRT<small>เปิดใช้ครั้งแรก · กดเพื่อไปหน้าลงทะเบียน</small></a>
+    </div>
     <form id="f" novalidate>
       <label for="ident">เลขพอร์ต MT5 หรือ ID ของ XCELLA PRIME <span class="req">*</span></label>
       <input type="text" id="ident" inputmode="numeric" placeholder="เช่น 810169" autocomplete="off">
@@ -147,7 +155,11 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         idle();
-        if (!res || !res.ok) return showErr((res && res.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+        if (!res || !res.ok) {
+          var msg = (res && res.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง';
+          if (msg.indexOf('ไม่พบข้อมูลลูกค้า') === 0) msg = 'ไม่พบเลขนี้ในระบบต่ออายุ — ถ้ายังไม่เคยมี VPS กับ IRT ให้กดปุ่ม "ยังไม่เคยมี VPS กับ IRT" ด้านบน เพื่อไปลงทะเบียนเปิดใช้ครั้งแรก';
+          return showErr(msg);
+        }
         $('rid').textContent = res.id; $('rname').textContent = res.name || '';
         $('formBox').style.display = 'none'; $('done').style.display = 'block'; window.scrollTo(0, 0);
       })
