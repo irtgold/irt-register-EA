@@ -54,6 +54,10 @@
   .box { text-align:left; background:var(--panel); border-radius:12px; padding:14px 18px; margin-top:14px; }
   .line { display:inline-block; margin-top:20px; background:#06c755; color:#fff; text-decoration:none; padding:12px 28px; border-radius:24px; font-weight:700; }
   .fine { font-size:13px; color:var(--muted); margin-top:28px; text-align:center; }
+  .pseg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .pseg button { width: auto; margin: 0; padding: 10px 8px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: 600 15px 'Sarabun', sans-serif; }
+  .pseg button small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .pseg button[aria-checked="true"] { border-color: var(--brand); background: #f1f5fb; color: var(--brand); }
 </style>
 </head>
 <body>
@@ -71,11 +75,17 @@
       <input type="text" id="ident" inputmode="numeric" placeholder="เช่น 810169" autocomplete="off">
       <div class="hint">ใช้เลขที่เคยกรอกตอนลงทะเบียน</div>
 
+      <label>ต่ออายุกี่พอร์ต <span class="req">*</span></label>
+      <div class="pseg" id="pseg" role="radiogroup" aria-label="ต่ออายุกี่พอร์ต">
+        <button type="button" role="radio" aria-checked="true" data-x="0">พอร์ตเดียว<small>เฉพาะเลขที่กรอก</small></button>
+        <button type="button" role="radio" aria-checked="false" data-x="1">2 พอร์ตขึ้นไป<small>ต่อทุกพอร์ตพร้อมกัน เหมารวม</small></button>
+      </div>
+
       <label>เลือกแพ็กเกจที่ต่อ <span class="req">*</span></label>
       <div class="plans" id="plans" role="radiogroup" aria-label="แพ็กเกจ">
-        <button type="button" class="plan" role="radio" aria-checked="false" data-price="200" data-name="รายเดือน"><span class="pn">รายเดือน</span><span class="pp">฿200</span><span class="ps">จ่ายทีละเดือน</span></button>
-        <button type="button" class="plan" role="radio" aria-checked="false" data-price="1000" data-name="ราย 6 เดือน"><span class="pn">ราย 6 เดือน</span><span class="pp">฿1,000</span><span class="ps">ฟรี 1 เดือน</span></button>
-        <button type="button" class="plan" role="radio" aria-checked="false" data-price="2000" data-name="ราย 1 ปี"><span class="pn">ราย 1 ปี</span><span class="pp">฿2,000</span><span class="ps">ฟรี 2 เดือน</span></button>
+        <button type="button" class="plan" role="radio" aria-checked="false" data-price="200" data-one="200" data-many="300" data-name="รายเดือน"><span class="pn">รายเดือน</span><span class="pp">฿200</span><span class="ps">จ่ายทีละเดือน</span></button>
+        <button type="button" class="plan" role="radio" aria-checked="false" data-price="1000" data-one="1000" data-many="1500" data-name="ราย 6 เดือน"><span class="pn">ราย 6 เดือน</span><span class="pp">฿1,000</span><span class="ps">ฟรี 1 เดือน</span></button>
+        <button type="button" class="plan" role="radio" aria-checked="false" data-price="2000" data-one="2000" data-many="3000" data-name="ราย 1 ปี"><span class="pn">ราย 1 ปี</span><span class="pp">฿2,000</span><span class="ps">ฟรี 2 เดือน</span></button>
       </div>
 
       <div class="payqr" id="payqr" hidden>
@@ -113,7 +123,7 @@
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var API_URL = 'https://script.google.com/macros/s/AKfycbzeG6ks9jtg7buh_2HEPjz17-taspcO-aKKAsqDFLujyVly9FyioWt3y66gEnRdZEll/exec';
-  var PLAN = '', SLIP = '';
+  var PLAN = '', SLIP = '', MULTI = false;
 
   var plans = document.querySelectorAll('#plans .plan');
   function pick(b) {
@@ -123,6 +133,16 @@
     $('payqr').hidden = false; PLAN = b.getAttribute('data-name') + ' ' + amt;
   }
   for (var i = 0; i < plans.length; i++) plans[i].addEventListener('click', function () { pick(this); });
+  $('pseg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    MULTI = b.getAttribute('data-x') === '1';
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+    for (var i = 0; i < plans.length; i++) {
+      var p = plans[i].getAttribute(MULTI ? 'data-many' : 'data-one');
+      plans[i].setAttribute('data-price', p); plans[i].querySelector('.pp').textContent = '฿' + Number(p).toLocaleString('en-US');
+      if (plans[i].getAttribute('aria-checked') === 'true') pick(plans[i]);
+    }
+  });
 
   function showErr(m) { var e = $('err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
   function idle() { $('btn').disabled = false; $('btn').textContent = 'ส่งคำขอต่ออายุ'; }
@@ -151,7 +171,7 @@
     if (!PLAN) return showErr('กรุณาเลือกแพ็กเกจที่ต่อ');
     if (!SLIP) return showErr('กรุณาแนบสลิปโอนเงิน');
     $('btn').disabled = true; $('btn').textContent = 'กำลังส่ง...';
-    fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'renew', ident: ident, plan: PLAN, slip: SLIP }) })
+    fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'renew', ident: ident, plan: PLAN, multi: MULTI, slip: SLIP }) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         idle();
